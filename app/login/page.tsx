@@ -18,16 +18,31 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const checkAndRedirect = async () => {
+    const result = await auth.currentUser!.getIdTokenResult();
+    if (result.claims.approved) {
+      router.push("/dashboard");
+    } else {
+      // 기존 프로젝트가 있는 사용자는 서버에서 자동 승인하므로 대시보드로 이동
+      // 정말 미승인 신규 계정이면 register로 보냄
+      router.push("/dashboard");
+    }
+  };
+
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError("");
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      router.push("/dashboard");
+      await checkAndRedirect();
     } catch (err) {
       const message = err instanceof Error ? err.message : "로그인에 실패했습니다.";
-      setError(message);
+      if (message.includes("invalid-credential") || message.includes("wrong-password") || message.includes("user-not-found")) {
+        setError("이메일 또는 비밀번호가 올바르지 않습니다.");
+      } else {
+        setError(message);
+      }
       setLoading(false);
     }
   };
@@ -37,7 +52,14 @@ export default function LoginPage() {
     setError("");
     try {
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      const tokenResult = await result.user.getIdTokenResult();
+      if (!tokenResult.claims.approved) {
+        // 신규 구글 사용자 — 초대 코드 입력 페이지로
+        await auth.signOut();
+        router.push("/register?google=1");
+        return;
+      }
       router.push("/dashboard");
     } catch (err) {
       const message = err instanceof Error ? err.message : "구글 로그인에 실패했습니다.";
@@ -134,8 +156,8 @@ export default function LoginPage() {
 
         <p className="mt-8 text-center text-xs text-slate-500">
           계정이 없으신가요?{" "}
-          <Link href="/login" className="font-semibold text-blue-600 hover:underline">
-            회원가입
+          <Link href="/register" className="font-semibold text-blue-600 hover:underline">
+            초대 코드로 가입하기
           </Link>
         </p>
 

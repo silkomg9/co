@@ -1,15 +1,6 @@
 import { NextResponse } from 'next/server';
-import { adminDb, adminAuth } from '@/lib/firebase-admin';
-
-async function verifyToken(request: Request): Promise<string> {
-  const authHeader = request.headers.get('Authorization');
-  if (!authHeader?.startsWith('Bearer ')) {
-    throw new Error('인증 토큰이 없습니다.');
-  }
-  const token = authHeader.slice(7);
-  const decoded = await adminAuth.verifyIdToken(token);
-  return decoded.uid;
-}
+import { adminDb } from '@/lib/firebase-admin';
+import { verifyApprovedToken as verifyToken } from '@/lib/auth-helpers';
 
 export async function GET(request: Request) {
   try {

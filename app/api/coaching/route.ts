@@ -2,9 +2,12 @@ import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { researchWeb } from '@/lib/gemini';
+import { verifyApprovedToken } from '@/lib/auth-helpers';
 
 export async function POST(request: Request) {
   try {
+    await verifyApprovedToken(request);
+
     const { projectId, idea } = await request.json();
 
     if (!projectId || !idea) {
