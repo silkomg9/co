@@ -159,22 +159,28 @@ export default function ProjectDetailPage({ params }: PageProps) {
     setError("");
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
+      const arrayBuffer = await file.arrayBuffer();
+      const data = new Uint8Array(arrayBuffer);
 
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
+      // 브라우저에서 직접 PDF 파싱 (서버 불필요)
+      const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+      pdfjs.GlobalWorkerOptions.workerSrc =
+        `https://unpkg.com/pdfjs-dist@${pdfjs.version}/legacy/build/pdf.worker.min.mjs`;
 
-      if (!res.ok) throw new Error("PDF 텍스트 파싱에 실패했습니다.");
-      const data = await res.json();
-      
-      if (data.text) {
-        setNoticeText(data.text);
-      } else {
-        throw new Error("추출된 텍스트가 없습니다.");
+      const pdf = await pdfjs.getDocument({ data, useWorkerFetch: false }).promise;
+      const parts: string[] = [];
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        parts.push(
+          content.items.map((item) => ("str" in item ? item.str : "")).join(" ")
+        );
       }
+
+      const text = parts.join("\n").trim();
+      if (!text) throw new Error("PDF에서 텍스트를 추출할 수 없습니다.");
+      setNoticeText(text);
     } catch (err) {
       const message = err instanceof Error ? err.message : "파일 파싱 중 오류가 발생했습니다.";
       setError(message);

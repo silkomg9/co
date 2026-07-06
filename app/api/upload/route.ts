@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     // Node.js 환경에서는 워커 없이 실행
     pdfjs.GlobalWorkerOptions.workerSrc = '';
 
-    const pdf = await pdfjs.getDocument({ data, useWorkerFetch: false, isEvalSupported: false }).promise;
+    const pdf = await pdfjs.getDocument({ data, useWorkerFetch: false }).promise;
     const numPages = pdf.numPages;
 
     const textParts: string[] = [];
