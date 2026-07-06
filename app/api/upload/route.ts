@@ -14,10 +14,9 @@ export async function POST(request: Request) {
     }
 
     const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const data = new Uint8Array(arrayBuffer);
 
-    // Use pdf-parse v2.x class-based API
-    const parser = new PDFParse({ data: buffer });
+    const parser = new PDFParse({ data });
     const result = await parser.getText();
 
     if (!result || !result.text) {
@@ -26,6 +25,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ text: result.text }, { status: 200 });
   } catch (error) {
+    console.error('[upload] error:', error);
     const message = error instanceof Error ? error.message : 'Unknown error occurred';
     return NextResponse.json({ error: message }, { status: 500 });
   }

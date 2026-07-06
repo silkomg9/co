@@ -28,15 +28,28 @@ export default function DashboardPage() {
   const [newTitle, setNewTitle] = useState("");
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      if (!firebaseUser) {
-        router.replace("/login");
-        return;
-      }
-      setUser(firebaseUser);
-      setAuthLoading(false);
+    let mounted = true;
+    let unsubscribe: (() => void) | undefined;
+
+    // authStateReady()는 Firebase가 localStorage에서 인증 상태를 복원한 후 resolve됨
+    // 이를 기다리지 않으면 복원 전 null이 반환돼 /login으로 잘못 리다이렉트될 수 있음
+    auth.authStateReady().then(() => {
+      if (!mounted) return;
+      unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+        if (!mounted) return;
+        if (!firebaseUser) {
+          router.replace("/login");
+          return;
+        }
+        setUser(firebaseUser);
+        setAuthLoading(false);
+      });
     });
-    return unsubscribe;
+
+    return () => {
+      mounted = false;
+      unsubscribe?.();
+    };
   }, [router]);
 
   useEffect(() => {

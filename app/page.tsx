@@ -1,34 +1,11 @@
 import Link from "next/link";
 import { FileText, Sparkles, HelpCircle, ArrowRight, ShieldCheck } from "lucide-react";
+import HomeHeader from "./components/HomeHeader";
 
 export default function Home() {
   return (
     <div className="flex flex-col min-h-screen bg-slate-50/50 text-slate-800 selection:bg-blue-100">
-      {/* Header */}
-      <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
-        <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          <Link href="/" className="flex items-center gap-2 font-bold text-lg text-slate-900 tracking-tight">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <span>공모코치 AI</span>
-          </Link>
-          <nav className="flex items-center gap-4">
-            <Link 
-              href="/login" 
-              className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
-            >
-              로그인
-            </Link>
-            <Link 
-              href="/dashboard" 
-              className="inline-flex h-9 items-center justify-center rounded-full bg-blue-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-500 transition-all active:scale-95"
-            >
-              시작하기
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <HomeHeader />
 
       {/* Hero Section */}
       <section className="flex flex-1 flex-col items-center justify-center px-6 py-20 text-center sm:py-32">

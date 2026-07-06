@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Sparkles, FileText, ArrowRight, ArrowLeft, Send, CheckCircle,
-  Loader2, AlertCircle, Copy, Check, LayoutGrid, Award, DollarSign, Target, HelpCircle, ExternalLink, Globe
+  Loader2, AlertCircle, Copy, Check, LayoutGrid, Award, DollarSign, Target, HelpCircle, ExternalLink, Globe, ChevronDown,
+  Building2, Calendar, Users, Settings, User, Clock, Wallet, Percent, AlertTriangle, Phone, Mail, Ban, ChevronRight
 } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
@@ -21,12 +22,39 @@ interface ProjectDetails {
   answers?: string[];
 }
 
+interface CardItem {
+  label: string;
+  value: string;
+}
+
+interface EvalItem {
+  label: string;
+  score: number;
+  desc: string;
+}
+
+interface ScheduleItem {
+  label: string;
+  date: string;
+}
+
 interface AnalysisData {
+  noticeTitle?: string;
   summary: string;
-  target: string;
-  evaluationCriteria: string;
-  budget: string;
+  subtitle?: string;
+  organizer?: string;
+  period?: string;
+  totalBudget?: string;
+  supportType?: string;
   keywords: string[];
+  overview?: CardItem[];
+  target: string | string[] | CardItem[];
+  evaluationCriteria: string | string[] | EvalItem[];
+  budget: string | string[] | CardItem[];
+  schedule?: ScheduleItem[];
+  documents?: string[];
+  cautions?: string[];
+  contact?: { org?: string; phone?: string; email?: string };
   evidence: string;
 }
 
@@ -47,6 +75,52 @@ interface PlanData {
 
 interface PageProps {
   params: Promise<{ projectId: string }>;
+}
+
+function isCardItems(val: unknown): val is CardItem[] {
+  return Array.isArray(val) && val.length > 0 &&
+    typeof (val[0] as CardItem)?.label === 'string' &&
+    typeof (val[0] as CardItem)?.value === 'string';
+}
+
+function isEvalItems(val: unknown): val is EvalItem[] {
+  return Array.isArray(val) && val.length > 0 &&
+    typeof (val[0] as EvalItem)?.score === 'number';
+}
+
+function getItemIcon(label: string) {
+  if (label.includes('목적')) return <Target className="h-3.5 w-3.5" />;
+  if (label.includes('대상 사업')) return <Users className="h-3.5 w-3.5" />;
+  if (label.includes('운영')) return <Settings className="h-3.5 w-3.5" />;
+  if (label.includes('신청 대상')) return <User className="h-3.5 w-3.5" />;
+  if (label.includes('신청 제한') || label.includes('제한')) return <Ban className="h-3.5 w-3.5" />;
+  if (label.includes('자부담 기준')) return <Clock className="h-3.5 w-3.5" />;
+  if (label.includes('지원 한도') || label.includes('한도')) return <Wallet className="h-3.5 w-3.5" />;
+  if (label.includes('자부담 비율') || label.includes('비율')) return <Percent className="h-3.5 w-3.5" />;
+  if (label.includes('사용') || label.includes('원칙')) return <AlertTriangle className="h-3.5 w-3.5" />;
+  return <FileText className="h-3.5 w-3.5" />;
+}
+
+function toList(val: string | string[]): string[] {
+  if (Array.isArray(val)) return val.filter(Boolean);
+  if (!val) return [];
+  const byNewline = val.split('\n').map(l => l.trim()).filter(Boolean);
+  if (byNewline.length > 1) return byNewline;
+  const byBullet = val.split(/\s*[·•]\s*/).map(l => l.trim()).filter(Boolean);
+  if (byBullet.length > 1) return byBullet;
+  const bySentence = val.split(/(?<=[다니요]\.)\s+/).map(l => l.trim()).filter(Boolean);
+  if (bySentence.length > 1) return bySentence;
+  return [val];
+}
+
+function parseEvalCriteria(text: string): Array<{ label: string; score: number }> {
+  const regex = /([가-힣]{2,10})\((\d+)점\)/g;
+  const items: Array<{ label: string; score: number }> = [];
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    items.push({ label: match[1].trim(), score: parseInt(match[2]) });
+  }
+  return items;
 }
 
 export default function ProjectDetailPage({ params }: PageProps) {
@@ -452,103 +526,301 @@ ${plan.benefit}
           </div>
         )}
 
-        {/* STEP 1.5: Notice Analysis View */}
-        {activeStep === 1.5 && analysis && (
-          <div className="grid gap-8 lg:grid-cols-3">
-            {/* Analysis Result Panels */}
-            <div className="lg:col-span-2 space-y-6">
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-                <div className="flex items-center gap-2 text-slate-900 font-bold border-b border-slate-100 pb-3 mb-4">
-                  <LayoutGrid className="h-5 w-5 text-blue-600" />
-                  <h3>공고 정밀 분석 결과</h3>
+        {/* STEP 1.5: Infographic Dashboard */}
+        {activeStep === 1.5 && analysis && (() => {
+          const overviewItems = isCardItems(analysis.overview) ? analysis.overview : [];
+          const targetItems = isCardItems(analysis.target)
+            ? analysis.target
+            : toList(analysis.target as string | string[]).slice(0, 3).map((v, i) => ({ label: ['신청 대상','신청 제한','자부담 기준'][i] ?? '', value: v }));
+          const budgetItems = isCardItems(analysis.budget)
+            ? analysis.budget
+            : toList(analysis.budget as string | string[]).slice(0, 3).map((v, i) => ({ label: ['지원 한도','자부담 비율','사용 원칙'][i] ?? '', value: v }));
+          const evalItems: EvalItem[] = (isEvalItems(analysis.evaluationCriteria)
+            ? analysis.evaluationCriteria
+            : parseEvalCriteria(
+                Array.isArray(analysis.evaluationCriteria)
+                  ? (analysis.evaluationCriteria as string[]).join(' ')
+                  : analysis.evaluationCriteria as string
+              ).map(e => ({ ...e, desc: '' }))).slice(0, 6);
+          const scheduleItems = analysis.schedule ?? [];
+          const docItems = analysis.documents ?? [];
+          const cautionItems = analysis.cautions ?? [];
+          const contact = analysis.contact;
+
+          const evalColors = [
+            'bg-blue-100 text-blue-600', 'bg-teal-100 text-teal-600', 'bg-orange-100 text-orange-600',
+            'bg-purple-100 text-purple-600', 'bg-cyan-100 text-cyan-600', 'bg-rose-100 text-rose-600',
+          ];
+          const cautionStyles = [
+            { bg: 'bg-amber-50 border-amber-100', icon: <AlertTriangle className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" /> },
+            { bg: 'bg-red-50 border-red-100', icon: <Ban className="h-4 w-4 text-red-500 mt-0.5 shrink-0" /> },
+            { bg: 'bg-orange-50 border-orange-100', icon: <AlertCircle className="h-4 w-4 text-orange-500 mt-0.5 shrink-0" /> },
+          ];
+
+          return (
+            <div className="mx-auto max-w-6xl space-y-3 text-slate-800">
+
+              {/* ── Header ── */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-start gap-5">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-blue-500 mb-1">사업 개요</p>
+                    <h2 className="text-lg font-extrabold text-slate-950 leading-tight">
+                      {analysis.noticeTitle || project?.title}
+                    </h2>
+                    {analysis.subtitle && (
+                      <p className="mt-0.5 text-sm text-slate-500">{analysis.subtitle}</p>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {analysis.keywords.map((kw, i) => (
+                        <span key={i} className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-600">#{kw}</span>
+                      ))}
+                    </div>
+                  </div>
+                  {[analysis.organizer, analysis.period, analysis.totalBudget, analysis.supportType].some(v => v?.trim()) && (
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      {analysis.organizer?.trim() && (
+                        <div className="flex min-w-[80px] flex-col items-center justify-center rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-center">
+                          <Building2 className="h-4 w-4 text-slate-400 mb-1" />
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">주관기관</p>
+                          <p className="mt-0.5 text-[11px] font-bold text-slate-800 leading-tight">{analysis.organizer}</p>
+                        </div>
+                      )}
+                      {analysis.period?.trim() && (
+                        <div className="flex min-w-[80px] flex-col items-center justify-center rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-center">
+                          <Calendar className="h-4 w-4 text-slate-400 mb-1" />
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">사업기간</p>
+                          <p className="mt-0.5 text-[11px] font-bold text-slate-800 leading-tight">{analysis.period}</p>
+                        </div>
+                      )}
+                      {analysis.totalBudget?.trim() && (
+                        <div className="flex min-w-[80px] flex-col items-center justify-center rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-center">
+                          <Wallet className="h-4 w-4 text-slate-400 mb-1" />
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">총 예산</p>
+                          <p className="mt-0.5 text-[11px] font-bold text-slate-800 leading-tight">{analysis.totalBudget}</p>
+                        </div>
+                      )}
+                      {analysis.supportType?.trim() && (
+                        <div className="flex min-w-[80px] flex-col items-center justify-center rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-center">
+                          <LayoutGrid className="h-4 w-4 text-slate-400 mb-1" />
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">지원 유형</p>
+                          <p className="mt-0.5 text-[11px] font-bold text-slate-800 leading-tight">{analysis.supportType}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* ── Row 1: 사업개요 + 지원자격 ── */}
+              <div className="grid gap-3 lg:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h3 className="mb-3 text-sm font-bold text-blue-600">1. 사업 개요</h3>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(overviewItems.length > 0 ? overviewItems : [
+                      { label: '목적', value: analysis.summary.slice(0, 40) + (analysis.summary.length > 40 ? '…' : '') },
+                    ]).map((item, i) => (
+                      <div key={i} className="rounded-xl border border-blue-50 bg-blue-50/40 p-3">
+                        <div className="mb-2 flex items-center gap-1.5">
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-100 text-blue-600">
+                            {getItemIcon(item.label)}
+                          </div>
+                          <p className="text-[10px] font-bold text-slate-500 leading-tight">{item.label}</p>
+                        </div>
+                        <p className="line-clamp-3 text-xs font-medium leading-snug text-slate-800">{item.value}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="space-y-6">
-                  {/* Summary */}
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 mb-1">
-                      <Target className="h-3.5 w-3.5 text-blue-500" /> 사업 요약
-                    </span>
-                    <p className="text-sm leading-relaxed text-slate-700 bg-slate-50 rounded-xl p-4">{analysis.summary}</p>
-                  </div>
-
-                  {/* Target */}
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 mb-1">
-                      <Award className="h-3.5 w-3.5 text-amber-500" /> 지원 대상
-                    </span>
-                    <p className="text-sm leading-relaxed text-slate-700 bg-slate-50 rounded-xl p-4">{analysis.target}</p>
-                  </div>
-
-                  {/* Evaluation Criteria */}
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 mb-1">
-                      <FileText className="h-3.5 w-3.5 text-emerald-500" /> 평가 지표 및 배점
-                    </span>
-                    <p className="text-sm leading-relaxed text-slate-700 bg-slate-50 rounded-xl p-4">{analysis.evaluationCriteria}</p>
-                  </div>
-
-                  {/* Budget */}
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 mb-1">
-                      <DollarSign className="h-3.5 w-3.5 text-indigo-500" /> 지원 예산
-                    </span>
-                    <p className="text-sm leading-relaxed text-slate-700 bg-slate-50 rounded-xl p-4">{analysis.budget}</p>
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h3 className="mb-3 text-sm font-bold text-amber-600">2. 지원 자격</h3>
+                  <div className="grid grid-cols-3 gap-2">
+                    {targetItems.map((item, i) => (
+                      <div key={i} className="rounded-xl border border-amber-50 bg-amber-50/40 p-3">
+                        <div className="mb-2 flex items-center gap-1.5">
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-600">
+                            {getItemIcon(item.label)}
+                          </div>
+                          <p className="text-[10px] font-bold text-slate-500 leading-tight">{item.label}</p>
+                        </div>
+                        <p className="line-clamp-3 text-xs font-medium leading-snug text-slate-800">{item.value}</p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              {/* Input Idea Section */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-                <h3 className="font-bold text-slate-900 mb-1">아이디어 입력</h3>
-                <p className="text-xs text-slate-500 mb-4">공고 분석 정보에 매칭하여 발전시킬 핵심 비즈니스 아이디어를 작성하세요.</p>
+              {/* ── Row 2: 지원규모 + 평가기준 ── */}
+              <div className="grid gap-3 lg:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h3 className="mb-3 text-sm font-bold text-indigo-600">3. 지원 규모</h3>
+                  <div className="grid grid-cols-3 gap-2">
+                    {budgetItems.map((item, i) => (
+                      <div key={i} className="rounded-xl border border-indigo-50 bg-indigo-50/40 p-3">
+                        <div className="mb-2 flex items-center gap-1.5">
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-indigo-600">
+                            {getItemIcon(item.label)}
+                          </div>
+                          <p className="text-[10px] font-bold text-slate-500 leading-tight">{item.label}</p>
+                        </div>
+                        <p className="line-clamp-3 text-xs font-semibold leading-snug text-slate-800">{item.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h3 className="mb-3 text-sm font-bold text-emerald-600">4. 평가 기준</h3>
+                  <div className="grid grid-cols-3 gap-2">
+                    {evalItems.map((item, i) => (
+                      <div key={i} className="rounded-xl border border-emerald-50 bg-emerald-50/30 p-3">
+                        <div className="mb-1.5 flex items-start justify-between">
+                          <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${evalColors[i % evalColors.length]}`}>
+                            <Award className="h-3.5 w-3.5" />
+                          </div>
+                          <span className="text-sm font-extrabold text-emerald-600">{item.score}<span className="text-[9px] font-bold">점</span></span>
+                        </div>
+                        <p className="text-xs font-bold text-slate-800">{item.label}</p>
+                        {item.desc && <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-slate-500">{item.desc}</p>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Row 3: 추진일정 + 제출서류 ── */}
+              {(scheduleItems.length > 0 || docItems.length > 0) && (
+                <div className="grid gap-3 lg:grid-cols-2">
+                  {scheduleItems.length > 0 && (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <h3 className="mb-4 text-sm font-bold text-slate-700">5. 추진 일정</h3>
+                      <div className="flex flex-wrap items-start gap-y-4">
+                        {scheduleItems.map((step, i) => (
+                          <div key={i} className="flex items-center gap-1">
+                            <div className="flex flex-col items-center">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-600">
+                                {i + 1}
+                              </div>
+                              <p className="mt-1.5 text-[10px] font-bold text-slate-700 text-center whitespace-nowrap">{step.label}</p>
+                              <p className="text-[9px] text-slate-400 text-center whitespace-nowrap">{step.date}</p>
+                            </div>
+                            {i < scheduleItems.length - 1 && (
+                              <ChevronRight className="h-4 w-4 text-slate-300 mb-5" />
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {docItems.length > 0 && (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <h3 className="mb-4 text-sm font-bold text-slate-700">6. 제출 서류</h3>
+                      <div className="grid grid-cols-4 gap-2">
+                        {docItems.map((doc, i) => (
+                          <div key={i} className="flex flex-col items-center rounded-xl border border-slate-100 bg-slate-50 p-3 text-center">
+                            <FileText className="h-5 w-5 text-slate-400 mb-1.5" />
+                            <p className="text-[10px] font-semibold leading-tight text-slate-700">{doc}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── Row 4: 유의사항 + 문의처 ── */}
+              {(cautionItems.length > 0 || contact) && (
+                <div className="grid gap-3 lg:grid-cols-3">
+                  {cautionItems.length > 0 && (
+                    <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <h3 className="mb-3 text-sm font-bold text-slate-700">7. 유의 사항</h3>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        {cautionItems.map((caution, i) => {
+                          const s = cautionStyles[i % cautionStyles.length];
+                          return (
+                            <div key={i} className={`flex items-start gap-2 rounded-xl border p-3 ${s.bg}`}>
+                              {s.icon}
+                              <p className="text-xs font-medium leading-snug text-slate-700">{caution}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  {contact && (contact.org || contact.phone || contact.email) && (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <h3 className="mb-3 text-sm font-bold text-slate-700">문의처</h3>
+                      <div className="space-y-2.5">
+                        {contact.org && (
+                          <div className="flex items-start gap-2">
+                            <User className="h-3.5 w-3.5 shrink-0 text-slate-400 mt-0.5" />
+                            <p className="text-xs text-slate-700">{contact.org}</p>
+                          </div>
+                        )}
+                        {contact.phone && (
+                          <div className="flex items-start gap-2">
+                            <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400 mt-0.5" />
+                            <p className="text-xs font-semibold text-slate-700">{contact.phone}</p>
+                          </div>
+                        )}
+                        {contact.email && (
+                          <div className="flex items-start gap-2">
+                            <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400 mt-0.5" />
+                            <p className="text-xs text-blue-600">{contact.email}</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── Evidence ── */}
+              <details className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">
+                  <span>분석 근거 원문</span>
+                  <ChevronDown className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180" />
+                </summary>
+                <div className="border-t border-slate-100 px-5 pb-5 pt-4">
+                  <p className="text-xs leading-relaxed text-slate-500 whitespace-pre-wrap">{analysis.evidence}</p>
+                </div>
+              </details>
+
+              {/* ── Idea Input ── */}
+              <div className="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm">
+                <div className="mb-4 flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600">
+                    <Sparkles className="h-4 w-4 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">아이디어 입력</p>
+                    <p className="text-[11px] text-slate-400">분석 결과 기반 AI 코칭 시작</p>
+                  </div>
+                </div>
                 <textarea
-                  rows={4}
-                  placeholder="예: AI 기술을 접목하여 공고문을 자동 분석하고 대화형 코칭을 제공하여 맞춤형 사업계획서를 손쉽게 작성하도록 돕는 모바일 SaaS 플랫폼"
+                  rows={3}
+                  placeholder="핵심 아이디어를 한 문장으로 입력하세요."
                   value={ideaText}
                   onChange={(e) => setIdeaText(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/30 p-4 text-sm text-slate-800 outline-none focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100"
-                ></textarea>
+                />
                 <button
                   onClick={handleStartCoaching}
                   disabled={actionLoading || !ideaText.trim()}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 py-3 text-sm font-semibold text-white shadow-md hover:bg-blue-500 transition-all active:scale-98 disabled:opacity-50"
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 py-3 text-sm font-semibold text-white shadow-md hover:bg-blue-500 transition-all active:scale-98 disabled:opacity-50"
                 >
                   {actionLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      AI 코칭 진단 질문 파싱 중...
-                    </>
+                    <><Loader2 className="h-4 w-4 animate-spin" />AI 코칭 질문 생성 중...</>
                   ) : (
-                    <>
-                      아이디어 코칭 질문 받기
-                      <ArrowRight className="h-4 w-4" />
-                    </>
+                    <>코칭 시작하기<ArrowRight className="h-4 w-4" /></>
                   )}
                 </button>
               </div>
-            </div>
 
-            {/* Sidebar Evidence & Keywords */}
-            <div className="space-y-6">
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">핵심 키워드</h4>
-                <div className="flex flex-wrap gap-2">
-                  {analysis.keywords.map((kw, idx) => (
-                    <span key={idx} className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                      #{kw}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">분석 근거</h4>
-                <p className="text-xs leading-relaxed text-slate-500">{analysis.evidence}</p>
-              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* STEP 2: AI Coaching Interactive Q&A */}
         {activeStep === 2 && project && project.coachingQuestions && (
