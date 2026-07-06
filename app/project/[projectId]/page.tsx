@@ -276,9 +276,13 @@ export default function ProjectDetailPage({ params }: PageProps) {
     setError("");
 
     try {
+      const token = await auth.currentUser!.getIdToken();
       const res = await fetch("/api/analyze", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ projectId, noticeText }),
       });
       if (!res.ok) throw new Error("공고문 분석에 실패했습니다.");
@@ -301,9 +305,13 @@ export default function ProjectDetailPage({ params }: PageProps) {
     setError("");
 
     try {
+      const token = await auth.currentUser!.getIdToken();
       const res = await fetch("/api/coaching", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ projectId, idea: ideaText }),
       });
       if (!res.ok) throw new Error("코칭 질문 생성에 실패했습니다.");
@@ -330,9 +338,13 @@ export default function ProjectDetailPage({ params }: PageProps) {
     setError("");
 
     try {
+      const token = await auth.currentUser!.getIdToken();
       const res = await fetch("/api/generate-plan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ projectId, answers }),
       });
       if (!res.ok) throw new Error("사업계획서 초안 생성에 실패했습니다.");
