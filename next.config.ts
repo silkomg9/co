@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     "firebase-admin/firestore",
     "firebase-admin/storage",
     "pdf-parse",
+    "pdfjs-dist",
   ],
 };
 

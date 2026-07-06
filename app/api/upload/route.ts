@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { PDFParse } from 'pdf-parse';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -16,14 +15,32 @@ export async function POST(request: Request) {
     const arrayBuffer = await file.arrayBuffer();
     const data = new Uint8Array(arrayBuffer);
 
-    const parser = new PDFParse({ data });
-    const result = await parser.getText();
+    // pdfjs-dist를 동적 import로 로드 (서버리스 환경 호환)
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
 
-    if (!result || !result.text) {
+    // Node.js 환경에서는 워커 없이 실행
+    pdfjs.GlobalWorkerOptions.workerSrc = '';
+
+    const pdf = await pdfjs.getDocument({ data, useWorkerFetch: false, isEvalSupported: false }).promise;
+    const numPages = pdf.numPages;
+
+    const textParts: string[] = [];
+    for (let i = 1; i <= numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const pageText = content.items
+        .map((item: { str?: string }) => item.str ?? '')
+        .join(' ');
+      textParts.push(pageText);
+    }
+
+    const text = textParts.join('\n');
+
+    if (!text.trim()) {
       return NextResponse.json({ error: 'PDF에서 텍스트를 추출할 수 없습니다.' }, { status: 422 });
     }
 
-    return NextResponse.json({ text: result.text }, { status: 200 });
+    return NextResponse.json({ text }, { status: 200 });
   } catch (error) {
     console.error('[upload] error:', error);
     const message = error instanceof Error ? error.message : 'Unknown error occurred';
