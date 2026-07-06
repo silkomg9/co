@@ -101,6 +101,23 @@ function getItemIcon(label: string) {
   return <FileText className="h-3.5 w-3.5" />;
 }
 
+function renderCardValue(value: string, extra?: string) {
+  const lines = value.split('\n').map(l => l.trim()).filter(Boolean);
+  if (lines.length <= 1) {
+    return <p className={`text-xs font-medium leading-snug text-slate-800 ${extra ?? ''}`}>{value}</p>;
+  }
+  return (
+    <ul className="space-y-1">
+      {lines.map((line, i) => (
+        <li key={i} className={`flex items-start gap-1.5 text-xs font-medium leading-snug text-slate-800 ${extra ?? ''}`}>
+          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-slate-400" />
+          <span>{line}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function toList(val: string | string[]): string[] {
   if (Array.isArray(val)) return val.filter(Boolean);
   if (!val) return [];
@@ -645,7 +662,7 @@ ${plan.benefit}
                           </div>
                           <p className="text-[10px] font-bold text-slate-500 leading-tight">{item.label}</p>
                         </div>
-                        <p className="line-clamp-3 text-xs font-medium leading-snug text-slate-800">{item.value}</p>
+                        {renderCardValue(item.value)}
                       </div>
                     ))}
                   </div>
@@ -662,7 +679,7 @@ ${plan.benefit}
                           </div>
                           <p className="text-[10px] font-bold text-slate-500 leading-tight">{item.label}</p>
                         </div>
-                        <p className="line-clamp-3 text-xs font-medium leading-snug text-slate-800">{item.value}</p>
+                        {renderCardValue(item.value)}
                       </div>
                     ))}
                   </div>
@@ -682,7 +699,7 @@ ${plan.benefit}
                           </div>
                           <p className="text-[10px] font-bold text-slate-500 leading-tight">{item.label}</p>
                         </div>
-                        <p className="line-clamp-3 text-xs font-semibold leading-snug text-slate-800">{item.value}</p>
+                        {renderCardValue(item.value, 'font-semibold')}
                       </div>
                     ))}
                   </div>
@@ -700,7 +717,7 @@ ${plan.benefit}
                           <span className="text-sm font-extrabold text-emerald-600">{item.score}<span className="text-[9px] font-bold">점</span></span>
                         </div>
                         <p className="text-xs font-bold text-slate-800">{item.label}</p>
-                        {item.desc && <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-slate-500">{item.desc}</p>}
+                        {item.desc && <p className="mt-0.5 text-[10px] leading-snug text-slate-500">{item.desc}</p>}
                       </div>
                     ))}
                   </div>
