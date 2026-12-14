@@ -1,9 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(git clone *)",
-      "Bash(rm -rf /c/Users/LISA/AppData/Local/Temp/claude/C--Users-LISA-Desktop------co/fd8aec59-ad31-46b4-910f-c2d135dc95cf/scratchpad/co_clone)",
-      "Bash(TMPDIR=\"/c/Users/LISA/AppData/Local/Temp/claude/C--Users-LISA-Desktop------co/fd8aec59-ad31-46b4-910f-c2d135dc95cf/scratchpad/co_clone\" && ls -la \"$TMPDIR\")"
-    ]
-  }
-}
